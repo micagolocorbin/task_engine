@@ -12,17 +12,17 @@ defmodule TaskEngine.Handler do
     %{method: method, path: path, resp_body: ""}
   end
 
-  defp route(_conv) do
-    %{method: "GET", path: "/tasks", resp_body: "Learn Elixir, Study OTP, Build Sentinel"}
+  defp route(%{method: "GET", path: "/tasks"} = conv) do
+    %{conv | resp_body: "Learn Elixir, Study OTP, Build Sentinel"}
   end
 
-  defp format_response(_conv) do
+  defp format_response(%{resp_body: resp_body}) do
     """
     HTTP/1.1 200 OK
     Content-Type: text/html
-    Content-Length: 39
+    Content-Length: #{byte_size(resp_body)}
 
-    Learn Elixir, Study OTP, Build Sentinel
+    #{resp_body}\
     """
   end
 end
