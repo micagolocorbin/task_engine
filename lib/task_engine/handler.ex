@@ -1,8 +1,12 @@
 defmodule TaskEngine.Handler do
+  @pages_dir Path.expand("../../pages", __DIR__)
+
   def handle(request) do
     request
     |> parse()
+    |> rewrite_path()
     |> route()
+    |> track()
     |> format_response()
   end
 
@@ -12,12 +16,25 @@ defmodule TaskEngine.Handler do
     %{method: method, path: path, status: nil, resp_body: ""}
   end
 
+  defp rewrite_path(%{path: "/todos"} = conv) do
+    %{conv | path: "/tasks"}
+  end
+
+  defp rewrite_path(%{path: "/todos/" <> rest} = conv) do
+    %{conv | path: "/tasks/" <> rest}
+  end
+
+  defp rewrite_path(conv), do: conv
+
   defp route(%{method: "GET", path: "/"} = conv) do
     %{conv | status: 200, resp_body: "Welcome to Task Engine"}
   end
 
   defp route(%{method: "GET", path: "/about"} = conv) do
-    %{conv | status: 200, resp_body: "A task management server built with Elixir"}
+    @pages_dir
+    |> Path.join("about.html")
+    |> File.read()
+    |> handle_file(conv)
   end
 
   defp route(%{method: "GET", path: "/tasks"} = conv) do
@@ -37,6 +54,30 @@ defmodule TaskEngine.Handler do
   defp route(conv) do
     %{conv | status: 404, resp_body: "Not Found"}
   end
+
+  defp handle_file({:ok, content}, conv) do
+    %{conv | status: 200, resp_body: content}
+  end
+
+  defp handle_file({:error, :enoent}, conv) do
+    %{conv | status: 404, resp_body: "File does not exist"}
+  end
+
+  defp handle_file({:error, _reason}, conv) do
+    %{conv | status: 500, resp_body: "Internal Server Error"}
+  end
+
+  defp track(%{status: 404, path: path} = conv) do
+    IO.puts("Warning: #{path}")
+    conv
+  end
+
+  defp track(%{status: 500, path: path} = conv) do
+    IO.puts("Error: #{path}")
+    conv
+  end
+
+  defp track(conv), do: conv
 
   defp format_response(%{resp_body: resp_body, status: status}) do
     """
